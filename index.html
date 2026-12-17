@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kesehatan Kita — Sistem Pendataan Pasien Terpadu</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- SheetJS (XLSX) untuk Baca & Ekspor Excel (.xlsx, .xls, .csv) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Tesseract.js v5 untuk OCR Foto KTP, Catatan & Absen -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              500: '#4E72F5',
+              600: '#3F63F0',
+              700: '#2E4FD6',
+            },
+            surface: '#F6F8FC',
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="antialiased p-0 lg:p-4 xl:p-5">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-3 left-3 right-3 sm:left-auto sm:top-5 sm:right-5 z-[70] flex flex-col gap-2 sm:max-w-sm w-auto sm:w-full pointer-events-none"></div>
+
+  <!-- Main Floating Shell matching MedCare Reference -->
+  <div class="app-shell max-w-[1640px] mx-auto min-h-[100dvh] lg:min-h-[calc(100dvh-2rem)] xl:min-h-[calc(100dvh-2.5rem)] flex flex-col lg:flex-row p-3 sm:p-4 lg:p-5 gap-4 lg:gap-5">
+
+    <!-- ==================== SIDEBAR KIRI (DESKTOP & LANDSCAPE TABLET/LAPTOP) ==================== -->
+    <aside class="hidden lg:flex flex-col items-center justify-between w-[76px] xl:w-[84px] med-sidebar text-white py-6 px-3 rounded-[24px] shrink-0 sticky top-5 h-[calc(100dvh-4.5rem)] z-30">
+      <div class="flex flex-col items-center gap-7 w-full">
+        <!-- Brand Logo -->
+        <button onclick="switchTab('dashboard')" class="flex flex-col items-center text-center group focus:outline-none">
+          <div class="w-11 h-11 rounded-2xl bg-white/20 group-hover:bg-white/30 flex items-center justify-center backdrop-blur-sm transition-all shadow-sm">
+            <i class="ph-fill ph-heartbeat text-2xl text-white"></i>
+          </div>
+          <span class="text-[10px] font-bold tracking-wide leading-tight mt-2 opacity-95">Kesehatan<br>Kita</span>
+        </button>
+
+        <!-- Primary Navigation -->
+        <nav class="flex flex-col items-center gap-2.5 w-full">
+          <button onclick="switchTab('dashboard')" id="nav-dashboard" title="Dashboard Ringkasan"
+            class="nav-item-btn active w-12 h-12 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15">
+            <i class="ph-fill ph-house text-xl"></i>
+          </button>
+
+          <button onclick="switchTab('upload')" id="nav-upload" title="Upload Excel, Foto (Galeri & Scan) & Auto NIK"
+            class="nav-item-btn w-12 h-12 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15">
+            <i class="ph-bold ph-upload-simple text-xl"></i>
+          </button>
+
+          <button onclick="switchTab('input')" id="nav-input" title="Input Pasien (Auto NIK & Manual)"
+            class="nav-item-btn w-12 h-12 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 relative">
+            <span id="nav-draft-dot" class="hidden absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-amber-300 ring-2 ring-brand-600"></span>
+            <i class="ph-bold ph-user-plus text-xl"></i>
+          </button>
+
+          <button onclick="switchTab('tabel')" id="nav-tabel" title="Data Pasien & Ekspor Excel"
+            class="nav-item-btn w-12 h-12 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 relative">
+            <span id="nav-pending-badge" class="hidden absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+            <i class="ph-bold ph-table text-xl"></i>
+          </button>
+
+          <button onclick="switchTab('laporan')" id="nav-laporan" title="Grafik & Statistik Kesehatan"
+            class="nav-item-btn w-12 h-12 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15">
+            <i class="ph-bold ph-chart-pie-slice text-xl"></i>
+          </button>
+
+          <button onclick="openMedicalGuideModal()" title="Panduan & Keterangan Parameter Medis"
+            class="nav-item-btn w-12 h-12 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15">
+            <i class="ph-bold ph-book-open-text text-xl"></i>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Bottom Utility Icons -->
+      <div class="flex flex-col items-center gap-2 w-full pt-4 border-t border-white/15">
+        <button onclick="openBackupModal()" title="Backup & Restore Data JSON"
+          class="w-11 h-11 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 transition-all">
+          <i class="ph-bold ph-cloud-check text-xl"></i>
+        </button>
+        <button onclick="openSheetModal()" title="Integrasi Google Sheets"
+          class="w-11 h-11 rounded-2xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 transition-all">
+          <i class="ph-bold ph-microsoft-excel-logo text-xl"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile & Portrait Tablet Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 mobile-bottom-nav text-white flex justify-around items-center pt-2 px-2 z-40 rounded-t-2xl shadow-xl">
+      <button onclick="switchTab('dashboard')" data-mobile-tab="dashboard" class="mobile-nav active flex flex-col items-center text-[11px] py-1.5 px-3">
+        <i class="ph-fill ph-house text-lg"></i>
+        <span>Beranda</span>
+      </button>
+      <button onclick="switchTab('upload')" data-mobile-tab="upload" class="mobile-nav flex flex-col items-center text-[11px] py-1.5 px-3">
+        <i class="ph-bold ph-upload-simple text-lg"></i>
+        <span>Upload</span>
+      </button>
+      <button onclick="switchTab('input')" data-mobile-tab="input" class="mobile-nav relative flex flex-col items-center text-[11px] py-1.5 px-3">
+        <span id="mobile-draft-dot" class="hidden absolute top-1 right-2.5 w-2 h-2 rounded-full bg-amber-300"></span>
+        <i class="ph-bold ph-user-plus text-lg"></i>
+        <span>Input</span>
+      </button>
+      <button onclick="switchTab('tabel')" data-mobile-tab="tabel" class="mobile-nav relative flex flex-col items-center text-[11px] py-1.5 px-3">
+        <span id="mobile-pending-badge" class="hidden absolute top-0.5 right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center">0</span>
+        <i class="ph-bold ph-table text-lg"></i>
+        <span>Pasien</span>
+      </button>
+      <button onclick="switchTab('laporan')" data-mobile-tab="laporan" class="mobile-nav flex flex-col items-center text-[11px] py-1.5 px-3">
+        <i class="ph-bold ph-chart-pie-slice text-lg"></i>
+        <span>Grafik</span>
+      </button>
+    </nav>
+
+    <!-- ==================== AREA KONTEN TENGAH & KANAN ==================== -->
+    <div class="flex-1 flex flex-col gap-4 lg:gap-5 pb-24 lg:pb-0 min-w-0">
+
+      <!-- Mobile & Tablet Brand Bar (< 1024px) agar akses Panduan, Backup & Sheets tetap tersedia -->
+      <div class="lg:hidden flex items-center justify-between bg-brand-600 text-white px-4 py-3 rounded-2xl shadow-md">
+        <button onclick="switchTab('dashboard')" class="flex items-center gap-2.5 text-left">
+          <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+            <i class="ph-fill ph-heartbeat text-xl text-white"></i>
+          </div>
+          <div>
+            <div class="text-sm font-extrabold leading-tight">Kesehatan Kita</div>
+            <div id="mobile-location-label" class="text-[10px] text-blue-100 truncate max-w-[160px] sm:max-w-xs">Puskesmas Wedomartani</div>
+          </div>
+        </button>
+        <div class="flex items-center gap-1.5">
+          <button onclick="openMedicalGuideModal()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center" title="Panduan Medis">
+            <i class="ph-bold ph-book-open-text text-lg"></i>
+          </button>
+          <button onclick="openBackupModal()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center" title="Backup Data">
+            <i class="ph-bold ph-cloud-check text-lg"></i>
+          </button>
+          <button onclick="openSheetModal()" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center" title="Google Sheets">
+            <i class="ph-bold ph-microsoft-excel-logo text-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- TOP HEADER BAR -->
+      <header class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div class="relative flex-1 max-w-md">
+          <input type="text" id="global-search" onkeyup="handleSearch()"
+            placeholder="Cari nama pasien, NIK 16 digit, alamat, atau kondisi..."
+            class="w-full bg-white pl-5 pr-11 py-3 rounded-2xl text-sm border border-slate-200/70 focus:outline-none focus:ring-2 focus:ring-brand-500/30 shadow-sm transition-all" />
+          <i class="ph ph-magnifying-glass absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
+          <button onclick="openBackupModal()" id="autosave-indicator"
+            class="flex items-center gap-2 bg-white px-3.5 py-2.5 rounded-2xl border border-slate-200/80 shadow-sm hover:bg-emerald-50/70 transition-all text-xs font-semibold text-emerald-700"
+            title="Penyimpanan otomatis ganda aktif">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="autosave-text">Tersimpan Otomatis</span>
+          </button>
+
+          <button onclick="openSheetModal()"
+            class="flex items-center gap-2 bg-white px-3.5 py-2.5 rounded-2xl border border-slate-200/80 shadow-sm hover:bg-slate-50 transition-all text-xs font-semibold">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <span id="status-text" class="text-slate-600">Mode Lokal</span>
+          </button>
+
+          <button onclick="openPendingFilter()" class="relative w-10 h-10 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-center text-slate-600 hover:text-brand-600 hover:bg-brand-50 transition-all" title="Lihat Antrean Belum Diperiksa">
+            <i class="ph-fill ph-bell text-lg"></i>
+            <span id="header-notif-dot" class="hidden absolute top-2 right-2.5 w-2 h-2 rounded-full bg-rose-500"></span>
+          </button>
+
+          <button onclick="openProfileModal()" class="w-10 h-10 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-center text-slate-600 hover:text-brand-600 hover:bg-brand-50 transition-all" title="Pengaturan Lokasi & Petugas">
+            <i class="ph-fill ph-gear text-lg"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Draft Recovery Banner -->
+      <div id="draft-recovery-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+            <i class="ph-fill ph-clock-counter-clockwise text-xl"></i>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-amber-900">Draft Input Pasien Dipulihkan</p>
+            <p id="draft-recovery-desc" class="text-[11px] text-amber-700">Isian terakhir Anda tersimpan otomatis.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 self-end sm:self-center">
+          <button onclick="switchTab('input')" class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all">Lanjutkan Isi</button>
+          <button onclick="clearDraftForm(true)" class="px-3 py-1.5 rounded-xl bg-white border border-amber-200 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition-all">Hapus Draft</button>
+        </div>
+      </div>
+
+      <!-- MAIN 12-COL GRID -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+        <!-- ==================== KOLOM UTAMA KIRI ==================== -->
+        <div class="xl:col-span-8 2xl:col-span-9 flex flex-col gap-5 min-w-0">
+
+          <!-- HERO BANNER -->
+          <section class="hero-banner rounded-[22px] sm:rounded-[24px] p-4 sm:p-6 lg:p-7 text-white shadow-lg shadow-brand-600/20">
+            <div class="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 md:gap-5">
+              <div class="max-w-xl w-full">
+                <div class="flex flex-wrap items-center gap-2 mb-3 sm:mb-4">
+                  <div class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-medium">
+                    <i class="ph-fill ph-calendar-blank text-sm"></i>
+                    <span id="current-date-display">Memuat tanggal...</span>
+                  </div>
+                  <button onclick="openProfileModal()" class="inline-flex items-center gap-1.5 bg-white/20 hover:bg-white/30 backdrop-blur-md px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all">
+                    <i class="ph-fill ph-map-pin text-sm"></i>
+                    <span id="banner-location-name">Puskesmas Wedomartani</span>
+                    <i class="ph-bold ph-pencil-simple text-[11px] opacity-80"></i>
+                  </button>
+                </div>
+
+                <h1 class="text-xl sm:text-2xl lg:text-[28px] font-extrabold tracking-tight leading-snug">
+                  Selamat Bertugas, <span id="banner-staff-name">Tim Kesehatan</span>!
+                </h1>
+                <p class="text-blue-100 text-xs sm:text-sm mt-1.5 leading-relaxed">
+                  Platform pendataan pasien <strong>Kesehatan Kita</strong> — unggah dari <strong>Excel</strong>, <strong>Foto Galeri &amp; Scan Kamera</strong> (baca Nama &amp; data otomatis), atau input <strong>NIK Otomatis &amp; Manual</strong> lalu ekspor kembali.
+                </p>
+
+                <div class="mt-4 sm:mt-5 grid grid-cols-1 sm:flex sm:flex-wrap gap-2 sm:gap-2.5">
+                  <button onclick="switchTab('upload')" class="bg-white text-brand-600 hover:bg-blue-50 font-bold text-xs px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5">
+                    <i class="ph-bold ph-file-xls text-base"></i> Upload Excel / Foto
+                  </button>
+                  <button onclick="switchTab('input')" class="bg-brand-700/75 hover:bg-brand-700 text-white border border-white/25 font-semibold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5">
+                    <i class="ph-bold ph-identification-card text-base"></i> Auto NIK &amp; Manual
+                  </button>
+                  <button onclick="handleExportExcel()" class="bg-white/15 hover:bg-white/25 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5">
+                    <i class="ph-bold ph-download-simple text-base"></i> Export Excel (.xlsx)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Custom Doctor Illustration (Tablet Landscape & Desktop) -->
+              <div class="hidden md:flex items-center justify-center shrink-0 relative pr-2">
+                <svg class="w-40 h-36 md:w-44 md:h-40 drop-shadow-md" viewBox="0 0 220 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <g class="float-slow">
+                    <rect x="12" y="24" width="38" height="44" rx="10" fill="white" fill-opacity="0.95"/>
+                    <rect x="20" y="34" width="22" height="5" rx="2.5" fill="#93C5FD"/>
+                    <rect x="20" y="44" width="16" height="5" rx="2.5" fill="#CBD5E1"/>
+                    <circle cx="31" cy="56" r="4" fill="#10B981"/>
+                  </g>
+                  <g class="float-slow" style="animation-delay: 1s;">
+                    <rect x="166" y="34" width="40" height="44" rx="10" fill="white" fill-opacity="0.95"/>
+                    <path d="M186 46V60M179 53H193" stroke="#3F63F0" stroke-width="3.5" stroke-linecap="round"/>
+                    <rect x="176" y="66" width="20" height="4" rx="2" fill="#CBD5E1"/>
+                  </g>
+                  <circle cx="110" cy="100" r="62" fill="white" fill-opacity="0.14"/>
+                  <path d="M68 176C68 143 85 128 110 128C135 128 152 143 152 176H68Z" fill="#FFFFFF"/>
+                  <path d="M98 128L110 162L122 128" fill="#E0E7FF"/>
+                  <path d="M92 132C90 148 98 158 110 158C122 158 130 148 128 132" stroke="#3F63F0" stroke-width="3.5" stroke-linecap="round"/>
+                  <circle cx="110" cy="161" r="5" fill="#3F63F0"/>
+                  <rect x="102" y="110" width="16" height="20" rx="6" fill="#FDBA74"/>
+                  <circle cx="110" cy="88" r="24" fill="#FED7AA"/>
+                  <path d="M86 84C86 68 98 58 111 58C124 58 134 68 134 83C128 75 119 72 108 72C97 72 90 78 86 84Z" fill="#1E293B"/>
+                  <circle cx="102" cy="89" r="2.3" fill="#1E293B"/>
+                  <circle cx="118" cy="89" r="2.3" fill="#1E293B"/>
+                  <path d="M104 98C107 101 113 101 116 98" stroke="#9A3412" stroke-width="2.2" stroke-linecap="round"/>
+                  <rect x="126" y="138" width="28" height="34" rx="6" fill="#93C5FD"/>
+                  <rect x="132" y="146" width="16" height="3" rx="1.5" fill="white"/>
+                  <rect x="132" y="153" width="12" height="3" rx="1.5" fill="white"/>
+                </svg>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+          <div id="view-dashboard" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div class="soft-card soft-card-hover p-5">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">TOTAL PASIEN</span>
+                  <button onclick="switchTab('tabel')" class="text-slate-300 hover:text-slate-500"><i class="ph-bold ph-dots-three text-lg"></i></button>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="w-20 h-12 rounded-xl bg-rose-50/70 flex items-center justify-center p-1.5">
+                    <svg class="w-full h-full text-rose-400" viewBox="0 0 70 34" fill="none">
+                      <path d="M3 27C12 24 18 8 28 11C38 14 45 25 54 19C60 15 64 9 67 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                  <div class="text-right">
+                    <div id="kpi-total" class="text-3xl font-extrabold text-slate-800 leading-none">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">terdaftar</p>
+                    <span id="kpi-belum-periksa" class="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-50 text-rose-600">0 antrean</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="soft-card soft-card-hover p-5">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">SUDAH DIPERIKSA</span>
+                  <button onclick="switchTab('tabel')" class="text-slate-300 hover:text-slate-500"><i class="ph-bold ph-dots-three text-lg"></i></button>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="w-20 h-12 rounded-xl bg-emerald-50/70 flex items-center justify-center p-1.5">
+                    <svg class="w-full h-full text-emerald-500" viewBox="0 0 70 34" fill="none">
+                      <path d="M3 26C14 25 22 18 32 20C42 22 50 8 67 5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                  <div class="text-right">
+                    <div id="kpi-selesai" class="text-3xl font-extrabold text-slate-800 leading-none">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">pasien selesai</p>
+                    <span id="kpi-selesai-pct" class="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-600">0% terdata</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="soft-card soft-card-hover p-5">
+                <div class="flex items-center justify-between mb-3">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">PERLU TINDAK LANJUT</span>
+                  <button onclick="switchTab('laporan')" class="text-slate-300 hover:text-slate-500"><i class="ph-bold ph-dots-three text-lg"></i></button>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="w-20 h-12 rounded-xl bg-indigo-50/80 flex items-center justify-center p-1.5">
+                    <svg class="w-full h-full text-brand-500" viewBox="0 0 70 34" fill="none">
+                      <path d="M3 18H67" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle cx="35" cy="18" r="4" fill="currentColor"/>
+                    </svg>
+                  </div>
+                  <div class="text-right">
+                    <div id="kpi-risiko" class="text-3xl font-extrabold text-slate-800 leading-none">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">temuan klinis</p>
+                    <span id="kpi-risiko-pct" class="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-brand-50 text-brand-600">TD / GDS / HB</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div class="soft-card p-5 md:p-6 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">RINGKASAN TEMUAN MEDIS</h3>
+                  <button onclick="switchTab('laporan')" class="text-xs font-semibold text-brand-600 bg-brand-50 px-3 py-1 rounded-xl hover:bg-brand-100 transition-all">Detail Grafik</button>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center gap-6 my-auto">
+                  <div class="relative w-36 h-36 shrink-0">
+                    <canvas id="dashDonutChart"></canvas>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span id="donut-center-pct" class="text-2xl font-extrabold text-slate-800">0%</span>
+                      <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">SELESAI</span>
+                    </div>
+                  </div>
+
+                  <div class="flex-1 w-full space-y-3">
+                    <div class="flex items-center justify-between">
+                      <div>
+                        <div id="stat-td-tinggi" class="text-lg font-extrabold text-slate-800 leading-tight">0</div>
+                        <div class="text-xs text-slate-400">TD Tinggi (Hipertensi)</div>
+                      </div>
+                      <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <div>
+                        <div id="stat-gds-tinggi" class="text-lg font-extrabold text-slate-800 leading-tight">0</div>
+                        <div class="text-xs text-slate-400">GDS Tinggi (≥200)</div>
+                      </div>
+                      <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <div>
+                        <div id="stat-anemia" class="text-lg font-extrabold text-slate-800 leading-tight">0</div>
+                        <div class="text-xs text-slate-400">Anemia (HB Rendah)</div>
+                      </div>
+                      <span class="w-2.5 h-2.5 rounded-full bg-brand-600"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="soft-card p-5 md:p-6 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-4">
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">RASIO KONDISI NORMAL</h3>
+                  <span class="text-xs font-semibold text-slate-500 bg-surface px-3 py-1 rounded-xl">Pasien Diperiksa</span>
+                </div>
+
+                <div class="space-y-3.5">
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                      <span class="text-slate-600">Tekanan Darah (TD) Normal</span>
+                      <span id="prog-td-text" class="text-slate-800 font-bold">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div id="prog-td-bar" class="h-full bg-brand-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                      <span class="text-slate-600">Gula Darah (GDS) Normal</span>
+                      <span id="prog-gds-text" class="text-slate-800 font-bold">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div id="prog-gds-bar" class="h-full bg-rose-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                      <span class="text-slate-600">Hemoglobin (HB) Normal</span>
+                      <span id="prog-hb-text" class="text-slate-800 font-bold">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div id="prog-hb-bar" class="h-full bg-purple-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                      <span class="text-slate-600">Pemeriksaan Mata, Telinga &amp; Gigi Baik</span>
+                      <span id="prog-fisik-text" class="text-slate-800 font-bold">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div id="prog-fisik-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <button onclick="switchTab('input')" class="mt-4 w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-brand-500 hover:bg-brand-50/50 text-xs font-bold text-slate-600 hover:text-brand-600 transition-all flex items-center justify-center gap-1.5">
+                  <i class="ph-bold ph-plus"></i> Tambah Pemeriksaan Pasien
+                </button>
+              </div>
+            </div>
+
+            <div class="soft-card p-5 md:p-6">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="font-bold text-slate-800 text-base">Daftar Pasien &amp; Antrean Terbaru</h3>
+                  <p class="text-xs text-slate-400">Klik "Periksa" untuk melengkapi data medis atau klik "Detail" untuk melihat keterangan lengkap</p>
+                </div>
+                <button onclick="switchTab('tabel')" class="text-xs font-bold text-brand-600 hover:underline self-start sm:self-center">Lihat Semua Pasien &rarr;</button>
+              </div>
+
+              <!-- Mobile Cards (< 768px) -->
+              <div id="recent-cards-mobile" class="md:hidden space-y-3"></div>
+
+              <!-- Tablet & Desktop Table (>= 768px) -->
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="border-b border-slate-100 text-slate-400 text-[11px] uppercase">
+                      <th class="py-3 px-3 font-bold">Pasien &amp; NIK</th>
+                      <th class="py-3 px-3 font-bold">Status</th>
+                      <th class="py-3 px-3 font-bold">IMT</th>
+                      <th class="py-3 px-3 font-bold">TD / HB / GDS</th>
+                      <th class="py-3 px-3 font-bold">Mata / Telinga / Gigi</th>
+                      <th class="py-3 px-3 font-bold text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="recent-table-body" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== VIEW 2: UPLOAD EXCEL, FOTO (GALERI & SCAN) & AUTO NIK ==================== -->
+          <div id="view-upload" class="hidden space-y-5">
+            <div class="soft-card p-5 md:p-7 space-y-6">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-800">Import Otomatis — Excel, Foto (Galeri &amp; Scan) &amp; NIK</h2>
+                  <p class="text-xs text-slate-500 mt-1">Masukkan data pasien dari file Excel (.xlsx/.csv), foto dari <strong>Galeri</strong> maupun <strong>Scan Kamera</strong> (membaca Nama &amp; data otomatis), atau daftar NIK.</p>
+                </div>
+                <button type="button" onclick="downloadExcelTemplate()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 self-start">
+                  <i class="ph-bold ph-file-xls text-base"></i> Download Template Excel (.xlsx)
+                </button>
+              </div>
+
+              <!-- Sub-tab Switcher -->
+              <div class="flex flex-wrap gap-2 bg-surface p-1.5 rounded-2xl">
+                <button type="button" onclick="switchUploadMode('excel')" id="upload-tab-excel" class="tab-pill-active flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2">
+                  <i class="ph-bold ph-file-xls text-base"></i> 1. Upload File Excel / CSV
+                </button>
+                <button type="button" onclick="switchUploadMode('photo')" id="upload-tab-photo" class="flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-white transition-all flex items-center justify-center gap-2">
+                  <i class="ph-bold ph-camera text-base"></i> 2. Upload Foto (Galeri &amp; Scan)
+                </button>
+                <button type="button" onclick="switchUploadMode('nik')" id="upload-tab-nik" class="flex-1 min-w-[150px] py-2.5 px-4 rounded-xl text-xs font-bold text-slate-600 hover:bg-white transition-all flex items-center justify-center gap-2">
+                  <i class="ph-bold ph-identification-card text-base"></i> 3. Auto Upload NIK
+                </button>
+              </div>
+
+              <!-- SUB-MODE A: UPLOAD EXCEL / CSV -->
+              <div id="upload-panel-excel" class="space-y-4">
+                <label for="excel-file-input" id="excel-dropzone"
+                  class="flex flex-col items-center justify-center p-8 border-2 border-dashed border-emerald-500/40 rounded-2xl bg-emerald-50/30 hover:bg-emerald-50/60 cursor-pointer transition-all text-center">
+                  <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mb-3 shadow-md shadow-emerald-600/20">
+                    <i class="ph-bold ph-microsoft-excel-logo text-3xl"></i>
+                  </div>
+                  <p class="text-sm font-bold text-slate-800">Pilih atau Seret File Excel (.xlsx / .xls) atau CSV ke sini</p>
+                  <p class="text-xs text-slate-500 mt-1 max-w-lg">
+                    Mendukung kolom otomatis: <strong>NIK, Nama, Tgl Lahir, JK, Alamat, TB, BB, TD, HB, GDS, Mata, Telinga, Gigi, Catatan</strong>.
+                    Jika hanya daftar nama/absen atau NIK saja, tetap terbaca otomatis!
+                  </p>
+                  <input id="excel-file-input" type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="handleExcelUpload(event)" />
+                </label>
+
+                <div id="excel-detected-info" class="hidden p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-brand-700 flex flex-wrap items-center justify-between gap-2">
+                  <span id="excel-detected-text" class="font-semibold"></span>
+                </div>
+              </div>
+
+              <!-- SUB-MODE B: UPLOAD FOTO (GALERI & SCAN KAMERA + WAJIB BACA NAMA) -->
+              <div id="upload-panel-photo" class="hidden space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  <!-- Kiri: Sumber Foto (Galeri vs Scan Kamera), Preview & Kontrol Scan -->
+                  <div class="lg:col-span-5 space-y-3">
+                    <div class="flex gap-2">
+                      <button type="button" onclick="setPhotoOCRType('single')" id="ocr-mode-single" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-brand-600 text-white">
+                        KTP / Catatan Pasien
+                      </button>
+                      <button type="button" onclick="setPhotoOCRType('batch')" id="ocr-mode-batch" class="flex-1 py-2 px-3 rounded-xl text-xs font-bold bg-surface text-slate-600 border border-slate-200">
+                        Foto Daftar Absen
+                      </button>
+                    </div>
+
+                    <!-- Preview Dropzone -->
+                    <div id="photo-dropzone" class="flex flex-col items-center justify-center h-56 border-2 border-dashed border-brand-500/40 rounded-2xl bg-brand-50/20 p-4 text-center relative overflow-hidden">
+                      <div id="ocr-upload-placeholder" class="flex flex-col items-center">
+                        <div class="w-12 h-12 rounded-2xl bg-brand-600 text-white flex items-center justify-center mb-2.5 shadow-md">
+                          <i class="ph-bold ph-image text-2xl"></i>
+                        </div>
+                        <p class="text-xs font-bold text-slate-800">Pilih Foto dari Galeri atau Scan Kamera</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Sistem otomatis membaca <strong>Nama</strong>, NIK, dan catatan pemeriksaan di foto</p>
+                      </div>
+                      <img id="ocr-photo-preview" class="hidden absolute inset-0 w-full h-full object-contain bg-slate-900/5 p-2" alt="Preview Foto" />
+                    </div>
+
+                    <!-- 3 Tombol Sumber Foto: Galeri, Scan Kamera HP, Kamera Live -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <label for="ocr-gallery-upload" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 shadow-sm transition-all">
+                        <i class="ph-bold ph-images text-base"></i> Dari Galeri
+                        <input id="ocr-gallery-upload" type="file" accept="image/*" class="hidden" onchange="handlePhotoOCRUpload(event, 'galeri')" />
+                      </label>
+
+                      <label for="ocr-camera-upload" class="py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 shadow-sm transition-all">
+                        <i class="ph-bold ph-camera text-base"></i> Scan Kamera
+                        <input id="ocr-camera-upload" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoOCRUpload(event, 'kamera')" />
+                      </label>
+
+                      <button type="button" onclick="openLiveCameraModal('upload')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all">
+                        <i class="ph-bold ph-scan text-base"></i> Kamera Live
+                      </button>
+                    </div>
+
+                    <!-- Kontrol Penajaman / Rotasi untuk Re-Scan -->
+                    <div id="ocr-image-controls" class="hidden bg-surface p-3 rounded-xl border border-slate-200 space-y-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <button type="button" onclick="rotateAndRescanPhoto()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-brand-50 text-slate-700 text-[11px] font-bold flex items-center gap-1">
+                          <i class="ph-bold ph-arrow-clockwise"></i> Putar 90°
+                        </button>
+                        <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                          <input type="checkbox" id="ocr-high-contrast" onchange="rescanCurrentPhoto()" class="rounded border-slate-300" />
+                          Kontras Tinggi (Hitam-Putih)
+                        </label>
+                        <button type="button" onclick="rescanCurrentPhoto()" class="px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-600 text-[11px] font-bold">
+                          Scan Ulang
+                        </button>
+                      </div>
+                    </div>
+
+                    <div id="ocr-progress-box" class="hidden p-3 rounded-xl bg-blue-50 text-brand-700 text-xs font-semibold flex items-center gap-2">
+                      <i class="ph-bold ph-spinner animate-spin text-base"></i>
+                      <span id="ocr-progress-text">Memproses gambar...</span>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                      <button type="button" onclick="simulateSingleNoteOCR()" class="flex-1 py-2 px-3 rounded-xl bg-surface hover:bg-brand-50 border border-slate-200 text-[11px] font-bold text-brand-600">
+                        Simulasi Foto KTP + Catatan
+                      </button>
+                      <button type="button" onclick="simulateBatchPhotoOCR()" class="flex-1 py-2 px-3 rounded-xl bg-surface hover:bg-brand-50 border border-slate-200 text-[11px] font-bold text-brand-600">
+                        Simulasi Foto Absen
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Kanan: Hasil Wajib Pembacaan Nama + Teks Terbaca -->
+                  <div class="lg:col-span-7 space-y-4">
+                    <!-- Kartu Verifikasi Nama & Data Terbaca dari Foto -->
+                    <div id="ocr-detected-card" class="bg-surface p-4 rounded-2xl border border-slate-200 space-y-3">
+                      <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                          <i class="ph-fill ph-user-focus text-brand-600 text-base"></i>
+                          Hasil Pembacaan Nama &amp; Data dari Foto
+                        </span>
+                        <span id="ocr-name-badge" class="px-2.5 py-0.5 rounded-lg text-[10px] font-bold bg-slate-200 text-slate-600">Menunggu Foto</span>
+                      </div>
+
+                      <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Pasien Terbaca dari Foto *</label>
+                        <input type="text" id="ocr-detected-name" placeholder="Nama hasil scan foto akan muncul otomatis di sini..."
+                          class="w-full bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        <p id="ocr-name-hint" class="text-[11px] text-slate-400 mt-1">Pastikan Nama terbaca sebelum mengirim data ke Form Input.</p>
+                      </div>
+
+                      <div id="ocr-detected-chips" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+                    </div>
+
+                    <!-- Kotak Teks Mentah OCR (Bisa Diedit) -->
+                    <div class="bg-surface p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                      <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700">Teks Terbaca dari Foto (atau Tempel Catatan Manual):</label>
+                        <span class="text-[11px] text-slate-400">Dapat diedit manual</span>
+                      </div>
+                      <textarea id="ocr-raw-textarea" rows="6" oninput="syncExtractedSummaryFromTextarea()"
+                        placeholder="Contoh teks hasil foto atau catatan manual:&#10;NIK: 3404015707900001&#10;Nama: Rina Kusuma Wardani&#10;Alamat: Jl. Magelang Km 8, Sleman&#10;TB: 160 cm  BB: 56 kg&#10;TD: 120/80  HB: 12.8  GDS: 105&#10;Mata: Normal tidak berkacamata  Telinga: Bersih  Gigi: Sehat"
+                        class="w-full bg-white p-3.5 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+
+                      <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button type="button" onclick="parseTextareaToForm()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                          <i class="ph-bold ph-magic-wand"></i> Analisis &amp; Isi Otomatis ke Form Input
+                        </button>
+                        <button type="button" onclick="parseTextareaToBatchPreview()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5">
+                          <i class="ph-bold ph-list-plus"></i> Baca Sebagai Daftar Banyak Nama
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SUB-MODE C: AUTO UPLOAD NIK -->
+              <div id="upload-panel-nik" class="hidden space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <div class="lg:col-span-5 bg-surface p-5 rounded-2xl border border-slate-200/80 space-y-3">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                      <i class="ph-fill ph-identification-card text-brand-600 text-lg"></i> Cek &amp; Auto-Decode 1 NIK
+                    </h3>
+                    <p class="text-[11px] text-slate-500">Masukkan 16 digit NIK untuk otomatis membaca Tanggal Lahir, Umur, Jenis Kelamin, dan Provinsi.</p>
+                    <input type="text" id="quick-nik-input" maxlength="20" oninput="handleQuickNIKPreview()" placeholder="Masukkan 16 digit NIK..."
+                      class="w-full bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    <div id="quick-nik-result" class="p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-500 space-y-1">
+                      Menunggu 16 digit NIK...
+                    </div>
+                    <button type="button" onclick="applyQuickNIKToForm()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all">
+                      Lanjut Isi Pemeriksaan dengan NIK Ini &rarr;
+                    </button>
+                  </div>
+
+                  <div class="lg:col-span-7 bg-surface p-5 rounded-2xl border border-slate-200/80 space-y-3">
+                    <div class="flex items-center justify-between">
+                      <h3 class="text-sm font-bold text-slate-800">Batch Auto Upload Daftar NIK</h3>
+                      <label class="text-xs font-bold text-brand-600 hover:underline cursor-pointer">
+                        + Pilih File .TXT/.CSV NIK
+                        <input type="file" accept=".txt,.csv" class="hidden" onchange="handleBatchNIKFile(event)" />
+                      </label>
+                    </div>
+                    <p class="text-[11px] text-slate-500">Tempel daftar NIK (1 baris = 1 NIK, atau format: <code class="bg-white px-1 rounded">NIK, Nama, Alamat</code>). Sistem otomatis mengekstrak Tgl Lahir &amp; Jenis Kelamin dari setiap NIK.</p>
+                    <textarea id="batch-nik-textarea" rows="5"
+                      placeholder="3404015707900001, Rina Kusuma, Jl. Magelang Km 8&#10;3404021405780002, Budi Santoso, Jl. Kaliurang Km 10&#10;3305012003850004"
+                      class="w-full bg-white p-3.5 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                    <div class="flex justify-end gap-2">
+                      <button type="button" onclick="processBatchNIKText()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                        <i class="ph-bold ph-lightning"></i> Proses &amp; Decode Semua NIK
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PRATINJAU HASIL IMPORT -->
+              <div id="batch-preview-section" class="hidden space-y-4 pt-4 border-t border-slate-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-bold text-slate-800 text-sm">
+                      Pratinjau Data Terbaca (<span id="batch-preview-count">0</span> Pasien)
+                    </h3>
+                    <p class="text-[11px] text-slate-500">Periksa atau sunting nama &amp; data sebelum disimpan ke database pasien.</p>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <button type="button" onclick="addEmptyBatchRow()" class="text-xs font-bold text-brand-600 hover:underline">+ Tambah Baris</button>
+                    <button type="button" onclick="clearBatchPreview()" class="text-xs font-semibold text-rose-500 hover:underline">Bersihkan</button>
+                  </div>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl max-h-[420px]">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead class="sticky top-0 bg-surface text-slate-500 uppercase text-[11px] z-10">
+                      <tr>
+                        <th class="py-3 px-2.5 w-9 text-center">Pilih</th>
+                        <th class="py-3 px-2.5 min-w-[140px]">NIK (16 Digit)</th>
+                        <th class="py-3 px-2.5 min-w-[150px]">Nama Lengkap</th>
+                        <th class="py-3 px-2.5 min-w-[115px]">Tgl Lahir</th>
+                        <th class="py-3 px-2.5 min-w-[100px]">JK</th>
+                        <th class="py-3 px-2.5 min-w-[160px]">Alamat</th>
+                        <th class="py-3 px-2.5 min-w-[150px]">Medis (TD / HB / GDS / TB-BB)</th>
+                        <th class="py-3 px-2.5">Status</th>
+                        <th class="py-3 px-2.5 text-center">Hapus</th>
+                      </tr>
+                    </thead>
+                    <tbody id="batch-preview-body" class="divide-y divide-slate-100 bg-white"></tbody>
+                  </table>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center justify-end gap-3">
+                  <button type="button" onclick="clearBatchPreview()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+                  <button type="button" onclick="saveBatchToDatabase()" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs md:text-sm px-6 py-3 rounded-2xl shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2">
+                    <i class="ph-bold ph-check-circle text-lg"></i>
+                    <span>Simpan Semua Data Terpilih ke Database</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== VIEW 3: INPUT PASIEN (AUTO NIK & MANUAL) ==================== -->
+          <div id="view-input" class="hidden space-y-5">
+            <div class="soft-card p-5 md:p-7">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-6">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="form-mode-title" class="text-xl font-extrabold text-slate-800">Input Data Kesehatan Pasien</h2>
+                    <span id="form-editing-badge" class="hidden px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-800">Mode Edit / Periksa</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1">Gunakan <strong>Auto NIK</strong> / <strong>Foto Galeri &amp; Scan Kamera</strong> untuk pengisian otomatis, atau isi langsung secara <strong>Manual</strong>.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="openMedicalGuideModal()" class="px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-600 text-xs font-bold flex items-center gap-1.5">
+                    <i class="ph-bold ph-info"></i> Keterangan Parameter
+                  </button>
+                  <button type="button" onclick="clearDraftForm(true)" class="px-3 py-2 rounded-xl bg-surface hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-semibold flex items-center gap-1.5">
+                    <i class="ph-bold ph-eraser"></i> Kosongkan Form
+                  </button>
+                </div>
+              </div>
+
+              <form id="health-form" onsubmit="handleFormSubmit(event)" class="space-y-6">
+                <input type="hidden" id="editing-patient-id" value="" />
+
+                <!-- BAGIAN 1: IDENTITAS & AUTO NIK + FOTO GALERI & SCAN -->
+                <div class="bg-surface/80 p-5 rounded-2xl border border-slate-200/70 space-y-5">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+                      <h3 class="font-bold text-slate-800 text-sm md:text-base">Identitas Pasien (Auto NIK, Foto Galeri/Scan &amp; Manual)</h3>
+                    </div>
+                    <div class="inline-flex bg-white p-1 rounded-xl border border-slate-200 self-start">
+                      <button type="button" onclick="setInputEntryMode('auto')" id="entry-mode-auto" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-brand-600 text-white">Auto NIK / Foto</button>
+                      <button type="button" onclick="setInputEntryMode('manual')" id="entry-mode-manual" class="px-3 py-1 rounded-lg text-[11px] font-bold text-slate-600">Manual Penuh</button>
+                    </div>
+                  </div>
+
+                  <!-- Quick Photo Scanner Bar (Galeri + Scan Kamera + Kamera Live) -->
+                  <div id="form-auto-bar" class="bg-white p-4 rounded-2xl border border-brand-200/70 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+                        <i class="ph-bold ph-camera text-xl"></i>
+                      </div>
+                      <div>
+                        <p class="text-xs font-bold text-slate-800">Upload Foto dari Galeri atau Scan Kamera Langsung</p>
+                        <p id="form-ocr-status" class="text-[11px] text-slate-500">Otomatis membaca <strong>Nama</strong>, NIK, Tgl Lahir, Alamat, TD, HB, GDS, TB, BB dari foto</p>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                      <label for="form-gallery-input" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                        <i class="ph-bold ph-images"></i> Galeri
+                        <input id="form-gallery-input" type="file" accept="image/*" class="hidden" onchange="handleFormPhotoOCR(event, 'galeri')" />
+                      </label>
+                      <label for="form-camera-input" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                        <i class="ph-bold ph-camera"></i> Scan Kamera
+                        <input id="form-camera-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFormPhotoOCR(event, 'kamera')" />
+                      </label>
+                      <button type="button" onclick="openLiveCameraModal('form')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
+                        <i class="ph-bold ph-scan"></i> Live
+                      </button>
+                      <button type="button" onclick="simulateFormKTP()" class="px-3 py-2 rounded-xl bg-surface hover:bg-brand-50 border border-slate-200 text-brand-600 text-xs font-semibold">
+                        Simulasi KTP
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Duplicate NIK Warning -->
+                  <div id="duplicate-nik-alert" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <span id="duplicate-nik-text" class="text-amber-900 font-semibold"></span>
+                    <button type="button" onclick="loadExistingByMatchedNIK()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold self-start sm:self-center">
+                      Muat Data Pasien Ini
+                    </button>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-6">
+                      <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-semibold text-slate-700">NIK (16 Digit — Auto-Decode Tgl Lahir &amp; JK)</label>
+                        <span id="nik-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500">Opsional / 16 digit</span>
+                      </div>
+                      <div class="flex gap-2">
+                        <input type="text" id="input-nik" maxlength="20" oninput="handleNIKInputChange(); saveDraftForm();"
+                          placeholder="Contoh: 3404015707900001"
+                          class="flex-1 bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        <button type="button" onclick="forceDecodeNIKToForm()" class="px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-600 text-xs font-bold shrink-0">
+                          Auto-Isi
+                        </button>
+                      </div>
+                      <p id="nik-decoded-info" class="text-[11px] text-slate-400 mt-1">Ketik 16 digit NIK untuk isi otomatis Tanggal Lahir &amp; Jenis Kelamin.</p>
+                    </div>
+
+                    <div class="md:col-span-6">
+                      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap Pasien *</label>
+                      <input type="text" id="input-nama" oninput="saveDraftForm()" required placeholder="Contoh: Siti Aminah"
+                        class="w-full bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+
+                    <div class="md:col-span-4">
+                      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jenis Kelamin *</label>
+                      <select id="input-jk" onchange="calculateMedicalMetrics(); saveDraftForm();" class="w-full bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="">-- Pilih --</option>
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                      </select>
+                    </div>
+
+                    <div class="md:col-span-4">
+                      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Lahir *</label>
+                      <input type="date" id="input-tgl-lahir" onchange="updateAgeField(); saveDraftForm();" required
+                        class="w-full bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    </div>
+
+                    <div class="md:col-span-4">
+                      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Umur (Otomatis)</label>
+                      <input type="text" id="input-umur" readonly placeholder="- Tahun"
+                        class="w-full bg-slate-100 px-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-600 font-semibold" />
+                    </div>
+
+                    <div class="md:col-span-12">
+                      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Alamat Lengkap *</label>
+                      <textarea id="input-alamat" rows="2" oninput="saveDraftForm()" required placeholder="Contoh: Jl. Merpati No. 12, RT 02/RW 04, Wedomartani, Sleman"
+                        class="w-full bg-white px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- BAGIAN 2: ANTROPOMETRI & VITAL/LAB -->
+                <div class="bg-surface/80 p-5 rounded-2xl border border-slate-200/70 space-y-5">
+                  <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+                    <h3 class="font-bold text-slate-800 text-sm md:text-base">Pengukuran TB, BB, IMT, TD, HB &amp; GDS (Dengan Keterangan Otomatis)</h3>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-12 bg-white p-4 rounded-2xl border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                      <div class="md:col-span-3">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Tinggi Badan (TB - cm) *</label>
+                        <input type="number" step="0.1" id="input-tb" oninput="calculateMedicalMetrics(); saveDraftForm();" required placeholder="165"
+                          class="w-full bg-surface px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div class="md:col-span-3">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Berat Badan (BB - kg) *</label>
+                        <input type="number" step="0.1" id="input-bb" oninput="calculateMedicalMetrics(); saveDraftForm();" required placeholder="60"
+                          class="w-full bg-surface px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <div class="md:col-span-6 bg-surface/80 p-3.5 rounded-xl border border-slate-200/70">
+                        <div class="flex items-center justify-between mb-1">
+                          <span class="text-[11px] font-bold uppercase text-slate-400">Indeks Massa Tubuh (IMT)</span>
+                          <span id="badge-imt" class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-500">Menunggu TB &amp; BB</span>
+                        </div>
+                        <div class="flex items-baseline gap-1.5">
+                          <span id="display-imt" class="text-2xl font-extrabold text-slate-800">-</span>
+                          <span class="text-xs text-slate-400">kg/m²</span>
+                        </div>
+                        <p id="ket-imt-live" class="text-[11px] text-slate-600 mt-1">Masukkan TB dan BB untuk melihat kategori &amp; keterangan IMT.</p>
+                      </div>
+                    </div>
+
+                    <div class="md:col-span-4 bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700">Tekanan Darah (TD) *</label>
+                        <span id="badge-td" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500">-</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <input type="number" id="input-sistol" oninput="calculateMedicalMetrics(); saveDraftForm();" required placeholder="Sistol (120)"
+                          class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        <span class="font-bold text-slate-400">/</span>
+                        <input type="number" id="input-diastol" oninput="calculateMedicalMetrics(); saveDraftForm();" required placeholder="Diastol (80)"
+                          class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      </div>
+                      <p id="ket-td-live" class="text-[11px] text-slate-500 leading-relaxed">Normal: 90–120 / 60–80 mmHg | Tinggi: ≥140/90 mmHg.</p>
+                    </div>
+
+                    <div class="md:col-span-4 bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700">Hemoglobin (HB - g/dL) *</label>
+                        <span id="badge-hb" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500">-</span>
+                      </div>
+                      <input type="number" step="0.1" id="input-hb" oninput="calculateMedicalMetrics(); saveDraftForm();" required placeholder="Contoh: 13.2"
+                        class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      <p id="ket-hb-live" class="text-[11px] text-slate-500 leading-relaxed">Normal: ≥12 (P) / ≥13 (L) | Ringan: 10–11.9 | Sedang/Berat: &lt;10.</p>
+                    </div>
+
+                    <div class="md:col-span-4 bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700">GDS (mg/dL) *</label>
+                        <span id="badge-gds" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500">-</span>
+                      </div>
+                      <input type="number" id="input-gds" oninput="calculateMedicalMetrics(); saveDraftForm();" required placeholder="Contoh: 110"
+                        class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      <p id="ket-gds-live" class="text-[11px] text-slate-500 leading-relaxed">Normal: 70–199 mg/dL | Tinggi (Risiko DM): ≥200 mg/dL.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- BAGIAN 3: HASIL PEMERIKSAAN MATA, TELINGA, GIGI -->
+                <div class="bg-surface/80 p-5 rounded-2xl border border-slate-200/70 space-y-4">
+                  <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-brand-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+                    <h3 class="font-bold text-slate-800 text-sm md:text-base">Hasil Pemeriksaan &amp; Keterangan (Mata, Telinga, Gigi)</h3>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                      <label class="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="ph-fill ph-eye text-brand-600 text-base"></i> Pemeriksaan Mata *
+                      </label>
+                      <select id="input-mata" onchange="handleExamStatusChange('mata'); saveDraftForm();"
+                        class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="Normal (Tidak Berkacamata)">Normal (Tidak Berkacamata)</option>
+                        <option value="Menggunakan Kacamata">Menggunakan Kacamata</option>
+                        <option value="Gangguan Penglihatan / Kabur">Gangguan Penglihatan / Kabur</option>
+                        <option value="Keluhan Mata Lainnya">Keluhan Mata Lainnya</option>
+                      </select>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Keterangan Mata:</label>
+                        <textarea id="input-ket-mata" rows="2" oninput="saveDraftForm()"
+                          class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                      </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                      <label class="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="ph-fill ph-ear text-amber-500 text-base"></i> Pemeriksaan Telinga *
+                      </label>
+                      <select id="input-telinga" onchange="handleExamStatusChange('telinga'); saveDraftForm();"
+                        class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="Bersih / Normal">Bersih / Normal</option>
+                        <option value="Serumen (Kotoran Telinga)">Serumen (Kotoran Telinga)</option>
+                        <option value="Infeksi / Gangguan Dengar">Infeksi / Gangguan Dengar</option>
+                      </select>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Keterangan Telinga:</label>
+                        <textarea id="input-ket-telinga" rows="2" oninput="saveDraftForm()"
+                          class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                      </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                      <label class="block text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="ph-fill ph-tooth text-emerald-600 text-base"></i> Pemeriksaan Gigi *
+                      </label>
+                      <select id="input-gigi" onchange="handleExamStatusChange('gigi'); saveDraftForm();"
+                        class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="Sehat / Tidak Bermasalah">Sehat / Tidak Bermasalah</option>
+                        <option value="Karies / Gigi Berlubang">Karies / Gigi Berlubang</option>
+                        <option value="Karang Gigi / Masalah Gusi">Karang Gigi / Masalah Gusi</option>
+                        <option value="Masalah Gigi Lainnya">Masalah Gigi Lainnya</option>
+                      </select>
+                      <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Keterangan Gigi:</label>
+                        <textarea id="input-ket-gigi" rows="2" oninput="saveDraftForm()"
+                          class="w-full bg-surface px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="text-xs font-bold text-slate-700">Catatan / Tindak Lanjut Petugas (Opsional)</label>
+                      <span id="live-overall-summary" class="text-[11px] font-semibold text-brand-600">Ringkasan otomatis diperbarui saat diisi</span>
+                    </div>
+                    <input type="text" id="input-catatan-petugas" oninput="saveDraftForm()"
+                      placeholder="Contoh: Edukasi diet rendah garam, kontrol ulang 2 minggu, atau rujuk poli gigi..."
+                      class="w-full bg-surface px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center justify-end gap-3">
+                  <button type="submit" id="btn-submit" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-8 py-3.5 rounded-2xl shadow-lg shadow-brand-600/25 transition-all flex items-center justify-center gap-2">
+                    <i class="ph-bold ph-check-circle text-lg"></i>
+                    <span>Simpan Data Pemeriksaan</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- ==================== VIEW 4: DATA PASIEN & EKSPOR ==================== -->
+          <div id="view-tabel" class="hidden space-y-5">
+            <div class="soft-card p-5 md:p-6">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+                <div>
+                  <h2 class="text-xl font-extrabold text-slate-800">Database Pasien — <span id="table-location-title" class="text-brand-600">Puskesmas Wedomartani</span></h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Lihat seluruh data hasil import Excel, Foto Galeri/Scan, Auto NIK, maupun Input Manual dan ekspor kembali.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <select id="filter-kategori" onchange="renderFullTable()" class="bg-surface border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none">
+                    <option value="ALL">Semua Pasien</option>
+                    <option value="BELUM_PERIKSA">Belum Diperiksa (Antrean)</option>
+                    <option value="SUDAH_PERIKSA">Sudah Diperiksa</option>
+                    <option value="TD_TINGGI">TD Tinggi (Hipertensi)</option>
+                    <option value="GDS_TINGGI">GDS Tinggi (≥200)</option>
+                    <option value="ANEMIA">Anemia (HB Rendah)</option>
+                    <option value="IMT_RISK">IMT Tidak Normal</option>
+                    <option value="FISIK_TEMUAN">Temuan Mata / Telinga / Gigi</option>
+                  </select>
+
+                  <button onclick="handleExportExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition-all">
+                    <i class="ph-bold ph-file-xls text-base"></i> Export Excel (.xlsx)
+                  </button>
+
+                  <button onclick="handleExportCSV()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all">
+                    <i class="ph-bold ph-file-csv text-base"></i> CSV
+                  </button>
+
+                  <button onclick="confirmDeleteSelectedOrAll()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all">
+                    <i class="ph-bold ph-trash text-base"></i> Hapus Terpilih
+                  </button>
+                </div>
+              </div>
+
+              <!-- Mobile Cards View (< 768px) -->
+              <div id="full-cards-mobile" class="md:hidden space-y-3"></div>
+
+              <!-- Tablet & Desktop Full Table (>= 768px) -->
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="bg-surface text-slate-500 text-[11px] uppercase tracking-wider">
+                      <th class="py-3.5 px-2.5 rounded-l-xl w-9 text-center">
+                        <input type="checkbox" id="select-all-patients" onchange="toggleSelectAllPatients(this)" class="rounded border-slate-300" />
+                      </th>
+                      <th class="py-3.5 px-2.5 font-bold">NIK &amp; Identitas</th>
+                      <th class="py-3.5 px-2.5 font-bold">Status</th>
+                      <th class="py-3.5 px-2.5 font-bold">TB / BB / IMT</th>
+                      <th class="py-3.5 px-2.5 font-bold">TD / HB / GDS</th>
+                      <th class="py-3.5 px-2.5 font-bold">Mata / Telinga / Gigi</th>
+                      <th class="py-3.5 px-2.5 rounded-r-xl font-bold text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="full-table-body" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== VIEW 5: GRAFIK & ANALISIS ==================== -->
+          <div id="view-laporan" class="hidden space-y-5">
+            <div class="soft-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl font-extrabold text-slate-800">Visualisasi &amp; Analisis Kesehatan</h2>
+                <p class="text-xs text-slate-500 mt-1">Grafik distribusi real-time untuk seluruh parameter TD, HB, GDS, IMT, Mata, Telinga, dan Gigi.</p>
+              </div>
+              <button onclick="handleExportExcel()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 self-start">
+                <i class="ph-bold ph-file-xls text-base"></i> Unduh Laporan Excel (.xlsx)
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+              <div class="soft-card p-5">
+                <h4 class="font-bold text-slate-800 text-sm">Kategori IMT</h4>
+                <p class="text-[11px] text-slate-400 mb-4">Kurus, Normal, Gemuk, Obesitas</p>
+                <div class="h-52"><canvas id="chart-imt"></canvas></div>
+              </div>
+              <div class="soft-card p-5">
+                <h4 class="font-bold text-slate-800 text-sm">Tekanan Darah (TD)</h4>
+                <p class="text-[11px] text-slate-400 mb-4">Hipotensi, Normal, Pra-Hipertensi, Tinggi</p>
+                <div class="h-52"><canvas id="chart-td"></canvas></div>
+              </div>
+              <div class="soft-card p-5">
+                <h4 class="font-bold text-slate-800 text-sm">Gula Darah Sewaktu (GDS)</h4>
+                <p class="text-[11px] text-slate-400 mb-4">Rendah, Normal, Tinggi (≥200)</p>
+                <div class="h-52"><canvas id="chart-gds"></canvas></div>
+              </div>
+              <div class="soft-card p-5">
+                <h4 class="font-bold text-slate-800 text-sm">Hemoglobin (HB)</h4>
+                <p class="text-[11px] text-slate-400 mb-4">Normal vs Anemia Ringan/Sedang/Berat</p>
+                <div class="h-52"><canvas id="chart-hb"></canvas></div>
+              </div>
+              <div class="soft-card p-5">
+                <h4 class="font-bold text-slate-800 text-sm">Telinga &amp; Gigi</h4>
+                <p class="text-[11px] text-slate-400 mb-4">Normal vs Ada Temuan</p>
+                <div class="h-52"><canvas id="chart-telinga-gigi"></canvas></div>
+              </div>
+              <div class="soft-card p-5">
+                <h4 class="font-bold text-slate-800 text-sm">Pemeriksaan Mata</h4>
+                <p class="text-[11px] text-slate-400 mb-4">Normal vs Kacamata / Gangguan</p>
+                <div class="h-52"><canvas id="chart-mata"></canvas></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ==================== PANEL KANAN (ADAPTIF: 1-KOLOM HP, 2/3-KOLOM TABLET, SIDEBAR DESKTOP) ==================== -->
+        <aside class="xl:col-span-4 2xl:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:flex xl:flex-col gap-4 sm:gap-5">
+          <!-- 1. PROFIL PETUGAS -->
+          <div class="soft-card overflow-hidden">
+            <div class="bg-brand-600 px-5 py-3.5 flex items-center justify-between text-white">
+              <span class="text-xs font-bold uppercase tracking-wider">PROFIL PETUGAS</span>
+              <button onclick="openProfileModal()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center transition-all" title="Edit Profil & Lokasi">
+                <i class="ph-fill ph-pencil-simple text-sm"></i>
+              </button>
+            </div>
+            <div class="p-5">
+              <div class="flex items-center gap-3.5 mb-4">
+                <div class="w-14 h-14 rounded-full bg-brand-50 border-2 border-brand-100 flex items-center justify-center text-brand-600 shrink-0">
+                  <i class="ph-fill ph-stethoscope text-3xl"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h4 id="profile-staff-name" class="font-bold text-slate-800 text-sm truncate">Tim Kesehatan</h4>
+                  <p id="profile-unit-name" class="text-[11px] font-bold text-brand-600 uppercase truncate">Poli Umum &amp; Posbindu</p>
+                  <p class="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5 truncate">
+                    <i class="ph-fill ph-map-pin text-slate-400"></i>
+                    <span id="profile-location-name">Puskesmas Wedomartani</span>
+                  </p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 pt-3.5 border-t border-slate-100 text-center">
+                <div>
+                  <span class="block text-[10px] text-slate-400">Total Pasien</span>
+                  <span id="profile-stat-total" class="text-xs font-extrabold text-slate-800">0</span>
+                </div>
+                <div class="border-x border-slate-100">
+                  <span class="block text-[10px] text-slate-400">Auto-Save</span>
+                  <span class="text-xs font-extrabold text-emerald-600">Aktif</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-slate-400">Jam Layanan</span>
+                  <span id="profile-hours" class="text-xs font-extrabold text-slate-800">08:00 - 14:00</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. KALENDER & ANTREAN -->
+          <div class="soft-card overflow-hidden">
+            <div class="bg-brand-600 px-5 py-3.5 flex items-center justify-between text-white">
+              <span class="text-xs font-bold uppercase tracking-wider">KALENDER &amp; ANTREAN</span>
+              <span id="calendar-month-pill" class="text-[11px] font-semibold bg-white/15 px-2.5 py-1 rounded-lg">Desember</span>
+            </div>
+
+            <div class="p-5 space-y-4">
+              <div id="calendar-week-strip" class="grid grid-cols-7 gap-1 text-center"></div>
+
+              <div class="border-t border-slate-100 pt-3">
+                <div class="flex items-center justify-between mb-3">
+                  <span id="calendar-selected-label" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">ANTREAN &amp; PEMERIKSAAN</span>
+                  <button onclick="switchTab('upload')" class="text-[11px] font-bold text-brand-600 hover:underline">+ Upload</button>
+                </div>
+                <div id="calendar-queue-list" class="space-y-3 max-h-[260px] overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. ACUAN KETERANGAN MEDIS -->
+          <div class="soft-card p-5 space-y-3 md:col-span-2 lg:col-span-1">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">ACUAN KETERANGAN MEDIS</h4>
+              <button onclick="openMedicalGuideModal()" class="text-[11px] font-bold text-brand-600 hover:underline">Lengkap &rarr;</button>
+            </div>
+            <div class="space-y-2 text-[11px] text-slate-600">
+              <div class="p-2.5 bg-surface rounded-xl"><strong class="text-slate-800">TD:</strong> Normal 90–120/60–80 • Tinggi ≥140/90 mmHg</div>
+              <div class="p-2.5 bg-surface rounded-xl"><strong class="text-slate-800">HB:</strong> Normal ≥12 (P) / ≥13 (L) • Anemia &lt;12 g/dL</div>
+              <div class="p-2.5 bg-surface rounded-xl"><strong class="text-slate-800">GDS:</strong> Normal 70–199 • Tinggi ≥200 mg/dL</div>
+              <div class="p-2.5 bg-surface rounded-xl"><strong class="text-slate-800">IMT:</strong> Normal 18.5–25.0 • Gemuk/Obesitas &gt;25.0</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal Kamera Live Scan -->
+  <div id="live-camera-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-5 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+            <i class="ph-fill ph-camera text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-base">Kamera Live — Scan Foto</h3>
+            <p class="text-[11px] text-slate-400">Arahkan kamera ke KTP, kartu pasien, atau catatan agar Nama terbaca jelas</p>
+          </div>
+        </div>
+        <button onclick="closeLiveCameraModal()" class="text-slate-400 hover:text-slate-600"><i class="ph-bold ph-x text-lg"></i></button>
+      </div>
+
+      <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video flex items-center justify-center">
+        <video id="live-camera-video" autoplay playsinline class="w-full h-full object-cover"></video>
+        <div class="absolute inset-4 border-2 border-dashed border-white/60 rounded-xl pointer-events-none flex items-end justify-center pb-2">
+          <span class="bg-slate-900/60 text-white text-[10px] px-2.5 py-1 rounded-lg">Posisikan Nama &amp; teks di dalam bingkai</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" onclick="closeLiveCameraModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+        <button type="button" onclick="captureFromLiveCamera()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white shadow-md flex items-center gap-1.5">
+          <i class="ph-bold ph-aperture text-base"></i> Ambil &amp; Scan Foto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Detail & Keterangan Lengkap Pasien -->
+  <div id="detail-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl space-y-5 max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-4">
+        <div>
+          <span id="detail-status-pill" class="inline-block px-2.5 py-0.5 rounded-lg text-[11px] font-bold mb-1.5"></span>
+          <h3 id="detail-nama" class="text-xl font-extrabold text-slate-800">-</h3>
+          <p id="detail-meta" class="text-xs text-slate-500 mt-0.5">-</p>
+        </div>
+        <button onclick="closeDetailModal()" class="w-8 h-8 rounded-xl bg-surface text-slate-500 hover:text-slate-800 flex items-center justify-center">
+          <i class="ph-bold ph-x text-lg"></i>
+        </button>
+      </div>
+      <div id="detail-body" class="space-y-3 text-xs"></div>
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Tutup</button>
+        <button id="detail-edit-btn" class="px-5 py-2 rounded-xl text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white shadow-sm">Edit / Isi Pemeriksaan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Panduan Parameter Medis -->
+  <div id="guide-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl space-y-5 max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+            <i class="ph-fill ph-book-open-text text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-base">Panduan &amp; Keterangan Parameter Pemeriksaan</h3>
+            <p class="text-[11px] text-slate-400">Standar klasifikasi TD, HB, GDS, TB/BB/IMT, Mata, Telinga, dan Gigi</p>
+          </div>
+        </div>
+        <button onclick="closeMedicalGuideModal()" class="text-slate-400 hover:text-slate-600"><i class="ph-bold ph-x text-lg"></i></button>
+      </div>
+      <div id="guide-modal-content" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div id="delete-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <i class="ph-fill ph-trash text-2xl"></i>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-800 text-base">Hapus Data Pasien?</h3>
+        <p id="delete-modal-desc" class="text-xs text-slate-500 mt-1">Data yang dihapus tidak dapat dikembalikan tanpa backup.</p>
+      </div>
+      <div class="flex items-center justify-center gap-2.5 pt-2">
+        <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">Batal</button>
+        <button id="confirm-delete-btn" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-md">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Google Sheets API -->
+  <div id="sheet-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i class="ph-fill ph-microsoft-excel-logo text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-base">Hubungkan Google Spreadsheet</h3>
+            <p class="text-[11px] text-slate-400">Opsional: Kirim &amp; sinkronkan otomatis ke Google Apps Script</p>
+          </div>
+        </div>
+        <button onclick="closeSheetModal()" class="text-slate-400 hover:text-slate-600"><i class="ph-bold ph-x text-lg"></i></button>
+      </div>
+
+      <div class="space-y-3">
+        <label class="block text-xs font-semibold text-slate-700">URL Google Apps Script Web App (/exec):</label>
+        <input type="url" id="apps-script-url" placeholder="https://script.google.com/macros/s/AKfycbx.../exec"
+          class="w-full bg-surface px-4 py-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <p class="text-[11px] text-slate-500">Walaupun tanpa Google Sheets, seluruh data tetap tersimpan aman di perangkat dan dapat diekspor ke Excel (.xlsx) kapan saja.</p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeSheetModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+        <button onclick="saveSheetUrl()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white shadow-md">Simpan Koneksi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Backup & Restore JSON -->
+  <div id="backup-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i class="ph-fill ph-shield-check text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-base">Cadangan &amp; Pemulihan Data</h3>
+            <p class="text-[11px] text-slate-400">Auto-Save Ganda (LocalStorage + IndexedDB)</p>
+          </div>
+        </div>
+        <button onclick="closeBackupModal()" class="text-slate-400 hover:text-slate-600"><i class="ph-bold ph-x text-lg"></i></button>
+      </div>
+
+      <div class="bg-surface p-3.5 rounded-2xl text-xs text-slate-600 space-y-1.5">
+        <p class="font-bold text-slate-800">Perlindungan Data Otomatis:</p>
+        <p>&bull; Setiap input manual, upload Excel, foto Galeri/Scan, dan draft form tersimpan otomatis.</p>
+        <p id="backup-last-saved" class="text-[11px] text-emerald-700 font-semibold pt-1">Terakhir tersimpan: Baru saja</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5">
+        <button onclick="downloadJSONBackup()" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center justify-center gap-2">
+          <i class="ph-bold ph-download-simple text-base"></i> Unduh File Backup (.JSON)
+        </button>
+        <label class="w-full py-3 px-4 rounded-xl bg-surface hover:bg-slate-200/70 text-slate-700 border border-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+          <i class="ph-bold ph-upload-simple text-base"></i> Pulihkan dari File Backup (.JSON)
+          <input type="file" accept=".json" class="hidden" onchange="restoreJSONBackup(event)" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Lokasi & Petugas -->
+  <div id="profile-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+            <i class="ph-fill ph-buildings text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800 text-base">Pengaturan Lokasi &amp; Petugas</h3>
+            <p class="text-[11px] text-slate-400">Sesuaikan identitas Puskesmas / Klinik / Posyandu</p>
+          </div>
+        </div>
+        <button onclick="closeProfileModal()" class="text-slate-400 hover:text-slate-600"><i class="ph-bold ph-x text-lg"></i></button>
+      </div>
+
+      <form onsubmit="saveProfileSettings(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lokasi / Faskes *</label>
+          <input type="text" id="edit-location-input" required placeholder="Contoh: Puskesmas Wedomartani"
+            class="w-full bg-surface px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Unit / Poli Pelayanan</label>
+          <input type="text" id="edit-unit-input" placeholder="Contoh: Poli Umum & Posbindu"
+            class="w-full bg-surface px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Petugas</label>
+          <input type="text" id="edit-staff-input" placeholder="Contoh: Tim Kesehatan"
+            class="w-full bg-surface px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Jam Layanan</label>
+          <input type="text" id="edit-hours-input" placeholder="Contoh: 08:00 - 14:00"
+            class="w-full bg-surface px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeProfileModal()" class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white shadow-md">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="medical.js"></script>
+  <script src="parsers.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
