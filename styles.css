@@ -1,0 +1,87 @@
+/* Kesehatan Kita - Custom Styles matching Med Care Reference UI */
+:root {
+  --brand-primary: #3B66F5;
+  --brand-secondary: #5B82FA;
+  --brand-dark: #2952E3;
+  --surface-bg: #F4F7FE;
+  --outer-bg: #E8EEFF;
+}
+
+body {
+  background-color: var(--outer-bg);
+  color: #1E293B;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.app-shell {
+  background-color: var(--surface-bg);
+}
+
+.soft-card {
+  background: #FFFFFF;
+  border-radius: 20px;
+  box-shadow: 0 6px 24px -4px rgba(59, 102, 245, 0.06);
+  border: 1px solid rgba(226, 232, 240, 0.65);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.soft-card:hover {
+  box-shadow: 0 10px 28px -4px rgba(59, 102, 245, 0.1);
+}
+
+.banner-gradient {
+  background: linear-gradient(135deg, #355FE8 0%, #587EF8 60%, #6A8DFB 100%);
+}
+
+/* Sidebar icon tooltip */
+.nav-tooltip {
+  position: relative;
+}
+
+@media (min-width: 1024px) {
+  .nav-tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%) translateX(-4px);
+    background: #1E293B;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    z-index: 60;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+  }
+  .nav-tooltip:hover::after {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F4F7FE;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Dropzone active state */
+.dropzone-active {
+  border-color: #3B66F5 !important;
+  background-color: #EEF2FF !important;
+}
